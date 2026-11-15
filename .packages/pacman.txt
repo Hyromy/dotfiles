@@ -1,0 +1,24 @@
+# CLI y utilidades
+kitty
+tree
+fastfetch
+micro
+btop
+wl-clipboard
+yt-dlp
+cmatrix
+
+# Sistema y hardware (opcional en VM)
+os-prober
+ntfs-3g
+sof-firmware
+
+# Apps gráficas
+obs-studio
+vlc
+vlc-plugins-all
+discord
+
+# Hyprmod / GTK (dejar solo si no las jala otro paquete)
+python-cairo
+gnome-desktop-4
