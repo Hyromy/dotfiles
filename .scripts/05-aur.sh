@@ -10,5 +10,7 @@ PKG_FILE="$DOTFILES_DIR/.packages/aur.txt"
 mapfile -t pkgs < <(grep -vE '^\s*#|^\s*$' "$PKG_FILE" || true)
 
 if (( ${#pkgs[@]} > 0 )); then
-    yay -S --needed --noconfirm "${pkgs[@]}"
+    yay -S --needed --noconfirm \
+        --answerclean None --answerdiff None --answeredit None --answerupgrade None \
+        "${pkgs[@]}"
 fi

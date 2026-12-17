@@ -1,3 +1,14 @@
+# Base
+git
+base-devel
+reflector
+stow
+
+# Shell
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
+
 # CLI y utilidades
 kitty
 tree
@@ -13,12 +24,15 @@ os-prober
 ntfs-3g
 sof-firmware
 
+# Hyprland
+hyprland
+
 # Apps gráficas
 obs-studio
 vlc
 vlc-plugins-all
 discord
 
-# Hyprmod / GTK (dejar solo si no las jala otro paquete)
+# Hyprmod / GTK
 python-cairo
 gnome-desktop-4

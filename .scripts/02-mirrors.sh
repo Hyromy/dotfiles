@@ -2,10 +2,13 @@
 
 set -euo pipefail
 
-[[ "${DO_MIRRORS:-true}" == "true" ]] || exit 0
+if [[ "${DO_MIRRORS:-true}" == "true" ]]; then
+    LATEST="${MIRROR_LATEST:-20}"
+    AGE="${MIRROR_AGE:-12}"
 
-LATEST="${MIRROR_LATEST:-20}"
-AGE="${MIRROR_AGE:-12}"
+    sudo pacman -Sy --needed --noconfirm reflector
+    sudo reflector --protocol https --latest "$LATEST" --age "$AGE" --sort rate --save /etc/pacman.d/mirrorlist
+fi
 
-sudo pacman -Syu --needed --noconfirm reflector
-sudo reflector --protocol https --latest "$LATEST" --age "$AGE" --sort rate --save /etc/pacman.d/mirrorlist
+# Single full upgrade for the whole run; later steps use -S --needed.
+sudo pacman -Syu --noconfirm

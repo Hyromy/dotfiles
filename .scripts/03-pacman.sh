@@ -10,5 +10,5 @@ PKG_FILE="$DOTFILES_DIR/.packages/pacman.txt"
 mapfile -t pkgs < <(grep -vE '^\s*#|^\s*$' "$PKG_FILE" || true)
 
 if (( ${#pkgs[@]} > 0 )); then
-    sudo pacman -Syu --needed --noconfirm "${pkgs[@]}"
+    sudo pacman -S --needed --noconfirm "${pkgs[@]}"
 fi

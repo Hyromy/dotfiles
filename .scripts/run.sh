@@ -3,15 +3,11 @@
 set -euo pipefail
 
 export DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export CONFIG_FILE="/tmp/hyromy-dotfiles.env"
 SCRIPTS_DIR="$DOTFILES_DIR/.scripts"
 SUDO_PID=""
 
 cleanup() {
-    if [[ -n "$SUDO_PID" ]]; then
-        kill "$SUDO_PID" 2>/dev/null || true
-    fi
-    rm -f "$CONFIG_FILE"
+    [[ -n "$SUDO_PID" ]] && kill "$SUDO_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
 
@@ -24,26 +20,20 @@ if (( ${#scripts[@]} == 0 )); then
     exit 1
 fi
 
+# Ask for the sudo password once, then keep the timestamp fresh.
+# Redirect the keepalive's stdio so it never holds the caller's pipe open.
+sudo -v
+(
+    while kill -0 "$$" 2>/dev/null; do
+        sudo -n true 2>/dev/null || exit 0
+        sleep 50
+    done
+) >/dev/null 2>&1 &
+SUDO_PID=$!
+
 for script in "${scripts[@]}"; do
     echo -e "\n==> $(basename "$script")"
     bash "$script"
-
-    if [[ -f "$CONFIG_FILE" ]]; then
-        set -a
-        source "$CONFIG_FILE"
-        set +a
-    fi
-
-    if [[ -z "$SUDO_PID" && "${START_SUDO:-false}" == "true" ]]; then
-        sudo -v
-        (
-            while kill -0 "$$" 2>/dev/null; do
-                sudo -n true || exit 0
-                sleep 50
-            done
-        ) 2>/dev/null &
-        SUDO_PID=$!
-    fi
 done
 
 echo -e "\n==> Done. Restart to apply all changes."
