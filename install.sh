@@ -1,18 +1,55 @@
-#!/usr/bin/env sh
+#!/usr/bin/env bash
 
 set -eu
 
 REPO_URL="${DOTFILES_REPO:-https://github.com/Hyromy/dotfiles.git}"
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.Hyromy-dotfiles}"
+FIX_BOOTLOADER="${FIX_BOOTLOADER:-false}"
 
 if [ "$(id -u)" -eq 0 ]; then
     echo "Don't run install.sh as root (makepkg/yay will fail)." >&2
     exit 1
 fi
 
+# On the live ISO right after archinstall, $HOME is the live environment and
+# installing here would be wrong. Point at the bootloader fix instead.
+if [ -d /run/archiso ] && ! grep -qsE '^[^#]+[[:space:]]+/[[:space:]]' /etc/fstab; then
+    echo "You are on the live ISO, not inside the installed system." >&2
+    echo >&2
+    if [ -d /mnt/etc ]; then
+        echo "archinstall left the new system mounted at /mnt. Repair the bootloader with:" >&2
+        echo >&2
+        echo "  sudo FIX_BOOTLOADER=true bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Hyromy/dotfiles/main/.scripts/00-bootloader.sh)\"" >&2
+        echo >&2
+        echo "Then, to finish the desktop install:" >&2
+        echo "  arch-chroot /mnt" >&2
+        echo "  su - <your-user>" >&2
+        echo "  curl -fsSL https://raw.githubusercontent.com/Hyromy/dotfiles/main/install.sh | bash" >&2
+    else
+        echo "Finish archinstall first, then chroot into the new system and rerun this." >&2
+    fi
+    exit 1
+fi
+
+# The bootloader step runs as root; fail early with clear instructions if the
+# current user cannot elevate (e.g. not in wheel).
+if [ "$FIX_BOOTLOADER" = "true" ] && ! sudo -v; then
+    cat >&2 <<'EOF'
+FIX_BOOTLOADER=true needs sudo, but this user cannot use it.
+
+Either add the user to wheel:
+  su -
+  usermod -aG wheel <user>
+
+Or run the bootloader fix as root, then rerun install.sh without it:
+  sudo FIX_BOOTLOADER=true bash -c "$(curl -fsSL https://raw.githubusercontent.com/Hyromy/dotfiles/main/.scripts/00-bootloader.sh)"
+EOF
+    exit 1
+fi
+
 # A fresh ISO ships a stale keyring, which breaks the first upgrade.
 # The single full upgrade happens in 02-mirrors.sh, after mirrors are refreshed.
-sudo pacman -Sy --needed --noconfirm archlinux-keyring git < /dev/tty
+sudo pacman -Sy --needed --noconfirm archlinux-keyring git
 
 if [ -d "$DOTFILES_DIR/.git" ]; then
     git -C "$DOTFILES_DIR" pull --ff-only
