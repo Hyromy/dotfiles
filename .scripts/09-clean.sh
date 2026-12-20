@@ -20,13 +20,18 @@ PACKAGES=(
 )
 
 # Thunar must exist before dolphin goes away.
-if ! pacman -Q thunar >/dev/null 2>&1; then
+if ! pacman -Qq | grep -Fxq thunar; then
     sudo pacman -S --needed --noconfirm thunar
 fi
 
+# `pacman -Q <name>` also matches packages that *provide* <name> (equibop-bin
+# provides equibop), and `pacman -R` then fails with "target not found".
+# Compare against the exact installed names instead.
+installed="$(pacman -Qq)"
+
 to_remove=()
 for pkg in "${PACKAGES[@]}"; do
-    pacman -Q "$pkg" >/dev/null 2>&1 || continue
+    grep -Fxq -- "$pkg" <<<"$installed" || continue
 
     required_by="$(LC_ALL=C pacman -Qi "$pkg" | sed -n 's/^Required By *: *//p' | head -n1)"
     if [[ "$required_by" != "None" ]]; then
