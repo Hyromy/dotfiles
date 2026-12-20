@@ -3,7 +3,9 @@
 set -eu
 
 REPO_URL="${DOTFILES_REPO:-https://github.com/Hyromy/dotfiles.git}"
-DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.Hyromy-dotfiles}"
+# false (default): clone to a temp dir, copy the configs into $HOME, delete the clone.
+# true: keep the clone in DOTFILES_DIR and symlink the configs with stow.
+KEEP_DOTFILES="${KEEP_DOTFILES:-false}"
 FIX_BOOTLOADER="${FIX_BOOTLOADER:-auto}"
 
 if [ "$(id -u)" -eq 0 ]; then
@@ -55,13 +57,22 @@ fi
 # The single full upgrade happens in 02-mirrors.sh, after mirrors are refreshed.
 sudo pacman -Sy --needed --noconfirm archlinux-keyring git
 
-if [ -d "$DOTFILES_DIR/.git" ]; then
-    git -C "$DOTFILES_DIR" pull --ff-only
-elif [ -e "$DOTFILES_DIR" ]; then
-    echo "$DOTFILES_DIR exists but is not a git repo. Move it away and retry." >&2
-    exit 1
+if [ "$KEEP_DOTFILES" = "true" ]; then
+    DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.Hyromy-dotfiles}"
+    if [ -d "$DOTFILES_DIR/.git" ]; then
+        git -C "$DOTFILES_DIR" pull --ff-only
+    elif [ -e "$DOTFILES_DIR" ]; then
+        echo "$DOTFILES_DIR exists but is not a git repo. Move it away and retry." >&2
+        exit 1
+    else
+        git clone "$REPO_URL" "$DOTFILES_DIR"
+    fi
 else
-    git clone "$REPO_URL" "$DOTFILES_DIR"
+    DOTFILES_DIR="$(mktemp -d "${TMPDIR:-/tmp}/Hyromy-dotfiles.XXXXXX")"
+    trap 'rm -rf "$DOTFILES_DIR"' EXIT
+    git clone --depth 1 "$REPO_URL" "$DOTFILES_DIR"
 fi
+export DOTFILES_DIR KEEP_DOTFILES
 
-exec bash "$DOTFILES_DIR/.scripts/run.sh" < /dev/tty
+# Not `exec`: the EXIT trap above must still run to delete the temp clone.
+bash "$DOTFILES_DIR/.scripts/run.sh" < /dev/tty

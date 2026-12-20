@@ -14,7 +14,8 @@ HIDE=(
     nm-connection-editor.desktop   # Advanced Network Configuration
     thunar-bulk-rename.desktop     # still available from inside Thunar
     cmake-gui.desktop              # cmake is a build dependency
-    fontforge.desktop
+    org.fontforge.FontForge.desktop
+    fontforge.desktop              # older packaging name
     qv4l2.desktop                  # Qt V4L2 test utility (v4l-utils)
     qvidcap.desktop                # Qt V4L2 video capture utility (v4l-utils)
     uuctl.desktop                  # uwsm unit control

@@ -17,6 +17,7 @@ PACKAGES=(
     firefox     # zen-browser is the browser
     equibop     # official discord client is used
     equibop-bin
+    fontforge   # orphan makedepend (e.g. of ttf-monocraft-git); not used
 )
 
 # Thunar must exist before dolphin goes away.
