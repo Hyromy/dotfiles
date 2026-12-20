@@ -10,7 +10,7 @@ El repo se clona en `~/.Hyromy-dotfiles` y los scripts de `.scripts/` corren en 
 
 | Script | Qué hace |
 |---|---|
-| `00-bootloader.sh` | **(Opcional)** Reinstala GRUB y lo pone primero en el orden de arranque UEFI. Requiere `FIX_BOOTLOADER=true` |
+| `00-bootloader.sh` | Detecta si hay otro SO (dual-boot). Si lo hay, reinstala GRUB y lo pone primero en el orden de arranque UEFI; en una máquina solo Linux se salta solo |
 | `01-dirst.sh` | Crea `~/Pictures`, `~/Projects/*`, `~/Videos/Recordings`, `~/.ssh` |
 | `02-mirrors.sh` | Refresca mirrors con reflector y hace el único `pacman -Syu` |
 | `03-pacman.sh` | Instala `.packages/pacman.txt` |
@@ -23,15 +23,13 @@ El repo se clona en `~/.Hyromy-dotfiles` y los scripts de `.scripts/` corren en 
 ## Flujo completo, desatendido
 
 ```bash
-# 1. Live ISO
-archinstall   # deja el sistema nuevo montado en /mnt
+# 1. archinstall termina -> elegir "chroot into installation"
+su - tu-usuario
 
-# 2. Reparar el arranque (opcional pero recomendado en dual-boot)
+# 2. reparar arranque (solo si hay dual-boot; se puede omitir, install.sh lo detecta solo)
 sudo FIX_BOOTLOADER=true bash -c "$(curl -fsSL https://raw.githubusercontent.com/Hyromy/dotfiles/main/.scripts/00-bootloader.sh)"
 
-# 3. Entrar al sistema nuevo y terminar la instalación
-arch-chroot /mnt
-su - tu-usuario
+# 3. instalación completa
 curl -fsSL https://raw.githubusercontent.com/Hyromy/dotfiles/main/install.sh | bash
 ```
 
@@ -46,6 +44,26 @@ el firmware **sigue arrancando Windows** y Arch no aparece.
 Casi siempre es una de dos cosas: el orden de arranque UEFI apunta primero al
 Windows Boot Manager, o GRUB quedó instalado apuntando a la ESP equivocada
 (por ejemplo la ESP de otro disco).
+
+### Detección automática (`FIX_BOOTLOADER=auto`, el valor por defecto)
+
+El script mira tres cosas antes de decidir si repara:
+
+1. **Entradas UEFI** (`efibootmgr -v`): si hay un `Windows Boot Manager`.
+2. **La ESP**: si existe `EFI/Microsoft/Boot/bootmgfw.efi`.
+3. **Particiones NTFS/BitLocker**: solo como pista, no decide (puede ser un disco de datos).
+
+Con (1) o (2) lo considera dual-boot y repara, salvo que GRUB ya sea la primera
+entrada y su `grub.cfg` ya liste Windows. Si no detecta nada (máquina solo
+Linux) o el equipo no arrancó en UEFI, se salta el paso sin error.
+Para ver qué detectó sin tocar nada:
+
+```bash
+curl -fsSL .../.scripts/00-bootloader.sh | sudo bash -s -- --check
+```
+
+Al final verifica el resultado y avisa si GRUB no quedó primero o si
+`grub.cfg` no tiene entrada para el otro SO.
 
 `00-bootloader.sh` resuelve ambas:
 
@@ -142,7 +160,7 @@ Necesita uno de estos contextos:
 | `DO_MIRRORS` | `true` | Refrescar mirrors |
 | `MIRROR_LATEST` / `MIRROR_AGE` | `20` / `12` | Parámetros de reflector |
 | `CAELESTIA_KEEP_BACKUP` | `false` | Conservar `~/.config.bak` |
-| `FIX_BOOTLOADER` | `false` | Activar reparación del bootloader |
+| `FIX_BOOTLOADER` | `auto` | `auto`: repara solo si detecta otro SO; `true`: siempre; `false`: nunca |
 | `CHECK_ONLY` | `false` | Solo reportar, sin cambios |
 | `DRY_RUN` | `false` | Imprimir comandos sin ejecutar |
 | `GRUB_REMOVABLE` | `false` | Instalar en `/EFI/BOOT/BOOTX64.EFI` |

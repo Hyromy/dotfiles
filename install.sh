@@ -4,7 +4,7 @@ set -eu
 
 REPO_URL="${DOTFILES_REPO:-https://github.com/Hyromy/dotfiles.git}"
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.Hyromy-dotfiles}"
-FIX_BOOTLOADER="${FIX_BOOTLOADER:-false}"
+FIX_BOOTLOADER="${FIX_BOOTLOADER:-auto}"
 
 if [ "$(id -u)" -eq 0 ]; then
     echo "Don't run install.sh as root (makepkg/yay will fail)." >&2
@@ -31,17 +31,21 @@ if [ -d /run/archiso ] && ! grep -qsE '^[^#]+[[:space:]]+/[[:space:]]' /etc/fsta
     exit 1
 fi
 
-# The bootloader step runs as root; fail early with clear instructions if the
+# The bootloader step (00-bootloader.sh) runs as root unless FIX_BOOTLOADER=false;
+# fail early with clear instructions if the
 # current user cannot elevate (e.g. not in wheel).
-if [ "$FIX_BOOTLOADER" = "true" ] && ! sudo -v; then
+if [ "$FIX_BOOTLOADER" != "false" ] && ! sudo -v; then
     cat >&2 <<'EOF'
-FIX_BOOTLOADER=true needs sudo, but this user cannot use it.
+The bootloader step needs sudo, but this user cannot use it.
 
 Either add the user to wheel:
   su -
   usermod -aG wheel <user>
 
-Or run the bootloader fix as root, then rerun install.sh without it:
+Or skip the bootloader step (Linux-only machines do not need it):
+  FIX_BOOTLOADER=false ./install.sh
+
+Or run the bootloader fix as root first, then rerun install.sh:
   sudo FIX_BOOTLOADER=true bash -c "$(curl -fsSL https://raw.githubusercontent.com/Hyromy/dotfiles/main/.scripts/00-bootloader.sh)"
 EOF
     exit 1

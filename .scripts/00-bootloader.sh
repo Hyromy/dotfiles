@@ -7,6 +7,12 @@
 #   mnt     - live ISO right after archinstall (/mnt holds the new system)
 #   manual  - live ISO with ROOT_PART set; the script mounts it itself
 #
+# Modes (FIX_BOOTLOADER):
+#   auto  (default) - repair only when another OS is detected (dual-boot);
+#                     on a Linux-only machine the step is skipped.
+#   true            - always repair.
+#   false           - never repair.
+#
 # Safety: partitions are never guessed. The ESP is identified by its GPT type
 # GUID and must be vfat. Nothing outside the ESP and /boot/grub is written.
 
@@ -22,7 +28,8 @@ usage() {
 Usage: 00-bootloader.sh [--check] [--dry-run] [--removable]
 
 Environment:
-  FIX_BOOTLOADER=true   required to actually repair (default: false)
+  FIX_BOOTLOADER=auto   auto (default): repair only if another OS is detected
+                        true: always repair, false: never repair
   CHECK_ONLY=true       only report what would be done (same as --check)
   DRY_RUN=true          print commands without running them (same as --dry-run)
   GRUB_REMOVABLE=true   install to /EFI/BOOT/BOOTX64.EFI (same as --removable)
@@ -138,10 +145,60 @@ detect_bootloader() {
     fi
 }
 
+# Label of the first entry in BootOrder, classified from `efibootmgr -v` output.
+# Prints: grub-first | other-first | no-grub-entry | unknown
+boot_order_state() {
+    local out="$1" order first label
+    order="$(awk '/^BootOrder:/ { print $2; exit }' <<<"$out")"
+    if [[ -z "$order" ]]; then
+        echo unknown
+        return 0
+    fi
+    first="${order%%,*}"
+    label="$(awk -v n="Boot$first" '$1 == n || $1 == n "*" { $1 = ""; print; exit }' <<<"$out")"
+    if ! grep -qE '^Boot[0-9A-Fa-f]{4}\*?[[:space:]]+GRUB' <<<"$out"; then
+        echo no-grub-entry
+    elif grep -qiE '^[[:space:]]*GRUB' <<<"$label"; then
+        echo grub-first
+    else
+        echo other-first
+    fi
+}
+
+# Fills OTHER_OS_STRONG (decisive signs of another OS) and OTHER_OS_WEAK
+# (informational only, e.g. a data disk formatted as NTFS).
+OTHER_OS_STRONG=()
+OTHER_OS_WEAK=()
+detect_other_os() {
+    local esp_path="$1" efi_out="$2" found ntfs
+    OTHER_OS_STRONG=()
+    OTHER_OS_WEAK=()
+
+    # 1. Firmware boot entries (works even if Windows has its own ESP/disk).
+    found="$(grep -iE '^Boot[0-9A-Fa-f]{4}\*?[[:space:]]+(Windows Boot Manager|Microsoft)' <<<"$efi_out" | head -n1 || true)"
+    if [[ -n "$found" ]]; then
+        OTHER_OS_STRONG+=("UEFI entry: $(sed -E 's/^Boot[0-9A-Fa-f]{4}\*?[[:space:]]+//; s/[[:space:]]+(HD|PciRoot|BBS).*$//' <<<"$found")")
+    fi
+
+    # 2. Windows boot manager file on the ESP (the ESP may be root-only).
+    if [[ -d "$esp_path/EFI" ]] || "${SUDO[@]}" test -d "$esp_path/EFI" 2>/dev/null; then
+        found="$("${SUDO[@]}" find "$esp_path/EFI" -maxdepth 4 -ipath '*/microsoft/boot/bootmgfw.efi' -print -quit 2>/dev/null || true)"
+        if [[ -n "$found" ]]; then
+            OTHER_OS_STRONG+=("Windows boot manager on the ESP: ${found#"$esp_path"}")
+        fi
+    fi
+
+    # 3. NTFS / BitLocker partitions: only a hint, they could be a data disk.
+    ntfs="$(lsblk -rno NAME,FSTYPE 2>/dev/null | awk '$2 == "ntfs" || $2 == "BitLocker" { printf "/dev/%s ", $1 }' || true)"
+    if [[ -n "$ntfs" ]]; then
+        OTHER_OS_WEAK+=("NTFS/BitLocker partitions: ${ntfs% }")
+    fi
+}
+
 main() {
     set -euo pipefail
 
-    local FIX_BOOTLOADER="${FIX_BOOTLOADER:-false}"
+    local FIX_BOOTLOADER="${FIX_BOOTLOADER:-auto}"
     local CHECK_ONLY="${CHECK_ONLY:-false}"
     local DRY_RUN="${DRY_RUN:-false}"
     local GRUB_REMOVABLE="${GRUB_REMOVABLE:-false}"
@@ -159,13 +216,21 @@ main() {
         esac
     done
 
-    if [[ "$CHECK_ONLY" != true && "$FIX_BOOTLOADER" != true ]]; then
-        echo "FIX_BOOTLOADER is not true; nothing to do."
-        echo "Run with FIX_BOOTLOADER=true (or --check to inspect first)."
+    case "$FIX_BOOTLOADER" in
+        true|false|auto) ;;
+        *) echo "ERROR: FIX_BOOTLOADER must be true, false or auto (got '$FIX_BOOTLOADER')." >&2; return 2 ;;
+    esac
+
+    if [[ "$CHECK_ONLY" != true && "$FIX_BOOTLOADER" == false ]]; then
+        echo "FIX_BOOTLOADER=false; skipping the bootloader step."
         return 0
     fi
 
     if [[ ! -d /sys/firmware/efi ]]; then
+        if [[ "$FIX_BOOTLOADER" == auto ]]; then
+            echo "Not booted in UEFI mode; skipping the bootloader step."
+            return 0
+        fi
         echo "ERROR: this system is not booted in UEFI mode." >&2
         echo "This repair only supports UEFI. Check your firmware settings." >&2
         return 1
@@ -330,17 +395,63 @@ EOF
         ESP_IS_MOUNTED=true
     fi
 
+    # --- inspect -----------------------------------------------------------
+
+    # The ESP is needed to look for other operating systems, so mount it now
+    # (it is unmounted again by the EXIT trap).
+    if [[ "$ESP_IS_MOUNTED" == false ]]; then
+        mount_tracked "$ESP_PART" "$ESP_PATH"
+    fi
+
+    local EFI_OUT ORDER_STATE GRUB_CFG_PATH
+    EFI_OUT="$("${SUDO[@]}" efibootmgr -v 2>/dev/null || true)"
+    ORDER_STATE="$(boot_order_state "$EFI_OUT")"
+    GRUB_CFG_PATH="$(target_path /boot/grub/grub.cfg)"
+    detect_other_os "$ESP_PATH" "$EFI_OUT"
+
+    local CFG_HAS_OTHER=false
+    if "${SUDO[@]}" grep -qi 'windows' "$GRUB_CFG_PATH" 2>/dev/null; then
+        CFG_HAS_OTHER=true
+    fi
+
+    local VERDICT
+    if [[ "$FIX_BOOTLOADER" == true ]]; then
+        VERDICT="repair (forced by FIX_BOOTLOADER=true)"
+    elif (( ${#OTHER_OS_STRONG[@]} == 0 )); then
+        VERDICT="skip (no other OS detected)"
+    elif [[ "$BOOTLOADER" == grub && "$ORDER_STATE" == grub-first && "$CFG_HAS_OTHER" == true ]]; then
+        VERDICT="skip (GRUB is first and its menu already lists the other OS)"
+    else
+        VERDICT="repair (other OS detected)"
+    fi
+
     # --- report ------------------------------------------------------------
 
     echo "Context:      $CTX"
     echo "Root:         $ROOT_DEV (disk $ROOT_DISK)"
     echo "ESP:          $ESP_PART (mountpoint $ESP_MNT)"
     echo "Bootloader:   $BOOTLOADER"
+    echo "Boot order:   $ORDER_STATE"
+    if (( ${#OTHER_OS_STRONG[@]} > 0 )); then
+        local r
+        for r in "${OTHER_OS_STRONG[@]}"; do echo "Other OS:     $r"; done
+    else
+        echo "Other OS:     none detected"
+    fi
+    if (( ${#OTHER_OS_WEAK[@]} > 0 )); then
+        local r
+        for r in "${OTHER_OS_WEAK[@]}"; do echo "Hint:         $r"; done
+    fi
+    echo "grub.cfg:     $([[ "$CFG_HAS_OTHER" == true ]] && echo 'lists another OS' || echo 'no other OS entry')"
+    echo "Verdict:      $VERDICT"
 
     if [[ "$CHECK_ONLY" == true ]]; then
-        [[ "$ESP_IS_MOUNTED" == false ]] && echo "(ESP is not mounted; it would be mounted at $ESP_MNT)"
         echo
         echo "Check only; nothing was changed."
+        return 0
+    fi
+
+    if [[ "$VERDICT" == skip* ]]; then
         return 0
     fi
 
@@ -348,10 +459,6 @@ EOF
         echo "ERROR: systemd-boot detected. This script only repairs GRUB." >&2
         echo "Refusing to replace an existing systemd-boot setup." >&2
         return 1
-    fi
-
-    if [[ "$ESP_IS_MOUNTED" == false ]]; then
-        mount_tracked "$ESP_PART" "$ESP_PATH"
     fi
 
     # --- repair ------------------------------------------------------------
@@ -441,11 +548,38 @@ EOF
     echo "==> Putting GRUB first in the UEFI boot order"
     prioritize_grub
 
+    if [[ "$DRY_RUN" != true ]]; then
+        echo "==> Verifying"
+        local state after_efi
+        after_efi="$("${SUDO[@]}" efibootmgr -v 2>/dev/null || true)"
+        state="$(boot_order_state "$after_efi")"
+        if [[ "$GRUB_REMOVABLE" != true && "$state" != grub-first ]]; then
+            echo "WARN: GRUB is not first in BootOrder (state: $state)." >&2
+            echo "      The firmware may be overriding it. Retry with GRUB_REMOVABLE=true," >&2
+            echo "      or move GRUB up in the firmware boot menu." >&2
+        fi
+        if (( ${#OTHER_OS_STRONG[@]} > 0 )) && ! "${SUDO[@]}" grep -qi 'windows' "$GRUB_CFG_PATH" 2>/dev/null; then
+            echo "WARN: the other OS was detected but grub.cfg has no entry for it." >&2
+            echo "      Disable Windows Fast Startup/hibernation, boot Windows once," >&2
+            echo "      shut it down fully and rerun. Details: README, os-prober section." >&2
+        fi
+    fi
+
     echo
     echo "Bootloader repair complete."
     echo "Reboot and check the firmware boot menu if Arch still does not start."
 }
 
-if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
-    main "$@"
+# Run when executed as a file, via `bash -c "$(curl ...)"` or `curl | bash -s`
+# (BASH_SOURCE is empty in the last two); do nothing when sourced.
+if [[ -z "${BASH_SOURCE[0]:-}" || "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    # Subshell so main's `set -e` does not leak and the exit code is catchable.
+    ( main "$@" )
+    rc=$?
+    if (( rc != 0 )) && [[ "${FIX_BOOTLOADER:-auto}" == auto ]]; then
+        echo "WARN: bootloader step failed (exit $rc); continuing because FIX_BOOTLOADER=auto." >&2
+        echo "      Run it again with --check to see what was detected." >&2
+        exit 0
+    fi
+    exit "$rc"
 fi
