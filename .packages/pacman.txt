@@ -18,6 +18,9 @@ btop
 wl-clipboard
 yt-dlp
 cmatrix
+github-cli
+7zip
+unrar
 
 # Sistema y hardware (opcional en VM)
 os-prober

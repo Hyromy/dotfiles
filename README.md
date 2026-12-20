@@ -19,6 +19,8 @@ El repo se clona en `~/.Hyromy-dotfiles` y los scripts de `.scripts/` corren en 
 | `06-zsh.sh` | Verifica zsh/oh-my-zsh/p10k y pone zsh como shell |
 | `07-caelestia.sh` | `caelestia install` desatendido (sin fish/foot) |
 | `08-stow.sh` | Stow de `zsh` y `kitty`; copia `~/.config/caelestia` |
+| `09-clean.sh` | Desinstala apps que no usa (htop, dolphin, firefox, equibop) solo si nada depende de ellas |
+| `10-launcher.sh` | Oculta del lanzador entradas que la máquina necesita pero no usa (`NoDisplay=true` en `~/.local/share/applications`) |
 
 ## Flujo completo, desatendido
 
@@ -160,6 +162,7 @@ Necesita uno de estos contextos:
 | `DO_MIRRORS` | `true` | Refrescar mirrors |
 | `MIRROR_LATEST` / `MIRROR_AGE` | `20` / `12` | Parámetros de reflector |
 | `CAELESTIA_KEEP_BACKUP` | `false` | Conservar `~/.config.bak` |
+| `DO_CLEAN` / `DO_LAUNCHER` | `true` | Saltar `09-clean.sh` / `10-launcher.sh` |
 | `FIX_BOOTLOADER` | `auto` | `auto`: repara solo si detecta otro SO; `true`: siempre; `false`: nunca |
 | `CHECK_ONLY` | `false` | Solo reportar, sin cambios |
 | `DRY_RUN` | `false` | Imprimir comandos sin ejecutar |
