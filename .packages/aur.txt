@@ -13,3 +13,5 @@ hyprmod
 visual-studio-code-bin
 spotify
 zen-browser-bin
+docker-desktop
+orca-slicer-bin
