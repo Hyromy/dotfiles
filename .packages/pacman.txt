@@ -30,11 +30,22 @@ sof-firmware
 # Hyprland
 hyprland
 
+# Archivos y unidades USB (thunar necesita gvfs + udisks2 para montar)
+thunar
+thunar-volman
+gvfs
+udisks2
+exfatprogs
+dosfstools
+
 # Apps gráficas
 obs-studio
 vlc
 vlc-plugins-all
 discord
+obsidian
+blender
+freecad
 
 # Hyprmod / GTK
 python-cairo

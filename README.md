@@ -6,7 +6,7 @@ Instalación desatendida de mi escritorio Arch + Hyprland (Caelestia).
 curl -fsSL https://raw.githubusercontent.com/Hyromy/dotfiles/main/install.sh | bash
 ```
 
-El repo se clona a un directorio temporal, los scripts de `.scripts/` corren en orden y al terminar el clon se borra (las configs quedan **copiadas** en `$HOME`, no enlazadas). Con `KEEP_DOTFILES=true` el clon se queda en `~/.Hyromy-dotfiles` y las configs se enlazan con stow:
+El repo se clona a un directorio temporal, los scripts de `.scripts/` corren en orden y al terminar el clon se borra (las configs quedan **copiadas** en `$HOME`, no enlazadas). Si lo corres como `./install.sh` desde un clon tuyo, usa ese clon tal cual (sin clonar ni borrar nada). Con `KEEP_DOTFILES=true` el clon se queda en `~/.Hyromy-dotfiles` y las configs se enlazan con stow:
 
 | Script | Qué hace |
 |---|---|
@@ -21,6 +21,7 @@ El repo se clona a un directorio temporal, los scripts de `.scripts/` corren en 
 | `08-stow.sh` | Copia `zsh` y `kitty` a `$HOME` (con `KEEP_DOTFILES=true`, stow); copia `~/.config/caelestia` |
 | `09-clean.sh` | Desinstala apps que no usa (htop, dolphin, firefox, equibop) solo si nada depende de ellas |
 | `10-launcher.sh` | Oculta del lanzador entradas que la máquina necesita pero no usa (`NoDisplay=true` en `~/.local/share/applications`) |
+| `12-automount.sh` | Activa el montaje automático de USB en Thunar (`thunar-volman`, vía xfconf) |
 | `11-legacy.sh` | Borra un `~/.Hyromy-dotfiles` de instalaciones viejas, solo si no tiene cambios sin subir ni enlaces apuntándole |
 
 ## Flujo completo, desatendido
@@ -159,6 +160,7 @@ Necesita uno de estos contextos:
 | Variable | Default | Uso |
 |---|---|---|
 | `DOTFILES_REPO` | `https://github.com/Hyromy/dotfiles.git` | Repo a clonar |
+| `DO_AUTOMOUNT` | `true` | Saltar `12-automount.sh` |
 | `KEEP_DOTFILES` | `false` | `true`: conserva el clon y enlaza con stow |
 | `DOTFILES_DIR` | `$HOME/.Hyromy-dotfiles` | Destino del clon (solo con `KEEP_DOTFILES=true`) |
 | `DO_MIRRORS` | `true` | Refrescar mirrors |
