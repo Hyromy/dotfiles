@@ -21,11 +21,13 @@ cmatrix
 github-cli
 7zip
 unrar
+gamescope
 
 # Sistema y hardware (opcional en VM)
 os-prober
 ntfs-3g
 sof-firmware
+nut
 
 # Hyprland
 hyprland

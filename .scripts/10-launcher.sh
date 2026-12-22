@@ -19,6 +19,12 @@ HIDE=(
     qv4l2.desktop                  # Qt V4L2 test utility (v4l-utils)
     qvidcap.desktop                # Qt V4L2 video capture utility (v4l-utils)
     uuctl.desktop                  # uwsm unit control
+    btop.desktop
+    lstopo.desktop                 # Hardware Locality (hwloc, needed by onetbb/openmpi)
+    assistant.desktop              # Qt Assistant (qt6-tools, needed by freecad)
+    designer.desktop               # Qt Designer
+    linguist.desktop               # Qt Linguist
+    qdbusviewer.desktop            # Qt D-Bus Viewer
 
     # Apps 09-clean.sh removes when possible; hidden if they had to stay.
     htop.desktop

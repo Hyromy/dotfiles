@@ -18,6 +18,7 @@ PACKAGES=(
     equibop     # official discord client is used
     equibop-bin
     fontforge   # orphan makedepend (e.g. of ttf-monocraft-git); not used
+    vim   
 )
 
 # Thunar must exist before dolphin goes away.

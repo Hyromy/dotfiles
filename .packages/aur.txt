@@ -15,3 +15,4 @@ spotify
 zen-browser-bin
 docker-desktop
 orca-slicer-bin
+opentabletdriver
