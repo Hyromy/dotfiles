@@ -13,6 +13,9 @@ HIDE=(
     xfce4-about.desktop            # About Xfce (libxfce4ui, needed by thunar)
     nm-connection-editor.desktop   # Advanced Network Configuration
     thunar-bulk-rename.desktop     # still available from inside Thunar
+    thunar.desktop
+    thunar-settings.desktop
+    thunar-volman-settings.desktop
     cmake-gui.desktop              # cmake is a build dependency
     org.fontforge.FontForge.desktop
     fontforge.desktop              # older packaging name
@@ -25,6 +28,10 @@ HIDE=(
     designer.desktop               # Qt Designer
     linguist.desktop               # Qt Linguist
     qdbusviewer.desktop            # Qt D-Bus Viewer
+    kitty.desktop
+    micro.desktop
+    com.saivert.pwvucontrol.desktop
+    zen.desktop
 
     # Apps 09-clean.sh removes when possible; hidden if they had to stay.
     htop.desktop
