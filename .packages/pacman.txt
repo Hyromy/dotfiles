@@ -28,6 +28,10 @@ os-prober
 ntfs-3g
 sof-firmware
 nut
+bluez
+bluez-utils
+bluez-obex
+blueman
 
 # Hyprland
 hyprland
